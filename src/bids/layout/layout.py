@@ -1218,12 +1218,21 @@ class BIDSLayout:
             unchecked = set(folders.keys()) - set(search_paths)
             search_paths.extend(path for path in unchecked if folders[path])
 
+        ignored_strict = set(
+            listify(ignore_strict_entities)
+            if ignore_strict_entities is not None
+            else []
+        )
+        ignored_strict.update(filters.keys())
+
         def count_matches(f):
             # Count the number of entities shared with the passed file
             f_ents = f.entities
             keys = set(entities.keys()) & set(f_ents.keys())
             shared = len(keys)
-            return [shared, sum([entities[k] == f_ents[k] for k in keys])]
+            matched = sum([entities[k] == f_ents[k] for k in keys])
+            extra = len((set(f_ents.keys()) - ignored_strict) - set(entities.keys()))
+            return [shared, matched, extra]
 
         matches = []
 
@@ -1231,11 +1240,9 @@ class BIDSLayout:
             # Sort by number of matching entities. Also store number of
             # common entities, for filtering when strict=True.
             num_ents = [[f] + count_matches(f) for f in folders[path]]
-            # Filter out imperfect matches (i.e., where number of common
-            # entities does not equal number of matching entities).
             if strict:
-                num_ents = [f for f in num_ents if f[1] == f[2]]
-            num_ents.sort(key=lambda x: x[2], reverse=True)
+                num_ents = [f for f in num_ents if f[1] == f[2] and f[3] == 0]
+            num_ents.sort(key=lambda x: (x[2], -x[3]), reverse=True)
 
             if num_ents:
                 for f_match in num_ents:
