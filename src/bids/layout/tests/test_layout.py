@@ -1376,3 +1376,45 @@ def test_bids_sort(layout_7t_trt):
 
     assert list(first_file_ents_unsorted.keys()) != sorted_keys
     assert list(bids_sort(first_file_ents_unsorted).keys()) == sorted_keys
+
+
+def test_get_nearest_fewest_extra_entities(tmp_path):
+    (tmp_path / 'dataset_description.json').write_text(
+        json.dumps(
+            {
+                'Name': 'test',
+                'BIDSVersion': '1.9.0',
+                'DatasetType': 'derivative',
+                'GeneratedBy': [{'Name': 'fMRIPrep'}],
+            }
+        )
+    )
+    func = tmp_path / 'sub-01' / 'func'
+    func.mkdir(parents=True)
+    for run in ('task-rest', 'task-rest_acq-4ME'):
+        (func / f'sub-01_{run}_desc-preproc_bold.nii.gz').write_text('')
+        (func / f'sub-01_{run}_desc-confounds_timeseries.tsv').write_text('')
+
+    layout = BIDSLayout(tmp_path, validate=False, config=['bids', 'derivatives'])
+
+    bold = func / 'sub-01_task-rest_desc-preproc_bold.nii.gz'
+    hit = layout.get_nearest(
+        bold,
+        strict=True,
+        ignore_strict_entities=['desc', 'suffix', 'extension'],
+        suffix='timeseries',
+        desc='confounds',
+        extension='.tsv',
+    )
+    assert Path(hit).name == 'sub-01_task-rest_desc-confounds_timeseries.tsv'
+
+    bold_acq = func / 'sub-01_task-rest_acq-4ME_desc-preproc_bold.nii.gz'
+    hit_acq = layout.get_nearest(
+        bold_acq,
+        strict=True,
+        ignore_strict_entities=['desc', 'suffix', 'extension'],
+        suffix='timeseries',
+        desc='confounds',
+        extension='.tsv',
+    )
+    assert Path(hit_acq).name == 'sub-01_task-rest_acq-4ME_desc-confounds_timeseries.tsv'
